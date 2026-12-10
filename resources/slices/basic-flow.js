@@ -1,0 +1,2 @@
+a = readUserInput();
+writeHtml(a);

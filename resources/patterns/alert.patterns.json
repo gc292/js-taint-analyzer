@@ -1,0 +1,25 @@
+[
+  {
+    "vulnerability": "DOM XSS",
+    "sources": [
+      "document.referrer",
+      "document.URL",
+      "document.location",
+      "window.location.hash"
+    ],
+    "sanitizers": [
+      "DOMPurify.sanitize"
+    ],
+    "sinks": [
+      "document.write",
+      "innerHTML",
+      {
+        "name": "setAttribute",
+        "args": [
+          1
+        ]
+      }
+    ],
+    "implicit": "yes"
+  }
+]
