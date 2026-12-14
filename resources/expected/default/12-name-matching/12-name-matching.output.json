@@ -1,0 +1,109 @@
+[
+    {
+        "vulnerability": "A_1",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "innerHTML",
+            2
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_2",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "innerHTML",
+            3
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_3",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "innerHTML",
+            4
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_4",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "setAttribute",
+            6
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_5",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "document.write",
+            9
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_6",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "innerHTML",
+            11
+        ],
+        "flows": [
+            [
+                "explicit",
+                [
+                    [
+                        "sanitize",
+                        10
+                    ]
+                ]
+            ]
+        ]
+    }
+]

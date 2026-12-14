@@ -1,0 +1,9 @@
+[
+  {
+    "vulnerability": "HTML Injection",
+    "sources": ["readUserInput"],
+    "sanitizers": [],
+    "sinks": ["dangerousValue"],
+    "implicit": "no"
+  }
+]

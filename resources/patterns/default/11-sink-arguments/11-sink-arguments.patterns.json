@@ -1,0 +1,19 @@
+[
+    {
+        "vulnerability": "A",
+        "sources": [
+            "s"
+        ],
+        "sanitizers": [],
+        "sinks": [
+            "exec",
+            {
+                "name": "el.setAttribute",
+                "args": [
+                    1
+                ]
+            }
+        ],
+        "implicit": "no"
+    }
+]

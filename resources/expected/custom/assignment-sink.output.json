@@ -1,0 +1,8 @@
+[
+  {
+    "vulnerability": "HTML Injection_1",
+    "source": ["readUserInput", 1],
+    "sink": ["dangerousValue", 2],
+    "flows": [["explicit", []]]
+  }
+]

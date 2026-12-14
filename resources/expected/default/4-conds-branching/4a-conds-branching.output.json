@@ -1,0 +1,121 @@
+[
+    {
+        "vulnerability": "A_1",
+        "source": [
+            "f",
+            4
+        ],
+        "sink": [
+            "e",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_2",
+        "source": [
+            "a",
+            10
+        ],
+        "sink": [
+            "e",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_3",
+        "source": [
+            "c",
+            10
+        ],
+        "sink": [
+            "e",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_1",
+        "source": [
+            "d",
+            7
+        ],
+        "sink": [
+            "c",
+            7
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_2",
+        "source": [
+            "d",
+            7
+        ],
+        "sink": [
+            "e",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_3",
+        "source": [
+            "a",
+            10
+        ],
+        "sink": [
+            "e",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_4",
+        "source": [
+            "c",
+            10
+        ],
+        "sink": [
+            "e",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    }
+]

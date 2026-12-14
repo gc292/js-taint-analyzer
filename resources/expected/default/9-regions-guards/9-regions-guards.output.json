@@ -1,0 +1,124 @@
+[
+    {
+        "vulnerability": "A_1",
+        "source": [
+            "d",
+            2
+        ],
+        "sink": [
+            "z",
+            15
+        ],
+        "flows": [
+            [
+                "implicit",
+                [
+                    [
+                        "s",
+                        5
+                    ]
+                ]
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_1",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "a",
+            1
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_2",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "a",
+            13
+        ],
+        "flows": [
+            [
+                "explicit",
+                [
+                    [
+                        "s",
+                        13
+                    ]
+                ]
+            ],
+            [
+                "implicit",
+                []
+            ],
+            [
+                "implicit",
+                [
+                    [
+                        "s",
+                        13
+                    ]
+                ]
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_3",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "z",
+            15
+        ],
+        "flows": [
+            [
+                "implicit",
+                []
+            ],
+            [
+                "implicit",
+                [
+                    [
+                        "s",
+                        5
+                    ]
+                ]
+            ],
+            [
+                "implicit",
+                [
+                    [
+                        "s",
+                        5
+                    ],
+                    [
+                        "s",
+                        13
+                    ]
+                ]
+            ],
+            [
+                "implicit",
+                [
+                    [
+                        "s",
+                        13
+                    ]
+                ]
+            ]
+        ]
+    }
+]

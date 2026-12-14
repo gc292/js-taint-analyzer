@@ -5,38 +5,44 @@ from pathlib import Path
 import esprima
 
 from analyser import analyse
+from pattern import Pattern
 
 
-parser = argparse.ArgumentParser(description="Analyse a JavaScript slice using vulnerability patterns.")
-parser.add_argument("slice", help="Path to the JavaScript slice")
-parser.add_argument("patterns", help="Path to the vulnerability patterns JSON file")
-args = parser.parse_args()
+def format_results(results: list[dict]) -> str:
+    if not results:
+        return "[]\n"
 
-with open(args.slice, encoding="utf-8") as f:
-    program = f.read()
+    objects = []
+    for result in results:
+        fields = [
+            f"    {json.dumps(key)}: {json.dumps(value)}"
+            for key, value in result.items()
+        ]
+        objects.append("  {\n" + ",\n".join(fields) + "\n  }")
 
-with open(args.patterns, encoding="utf-8") as f:
-    patterns = json.load(f)
-
-ast = esprima.parseScript(program, loc=True).toDict()
+    return "[\n" + ",\n".join(objects) + "\n]\n"
 
 
-vulnerabilities = analyse(ast, patterns)
+def main():
+    parser = argparse.ArgumentParser(
+        description="Analyse a JavaScript slice using vulnerability patterns."
+    )
+    parser.add_argument("slice", type=Path, help="Path to the JavaScript slice")
+    parser.add_argument(
+        "patterns", type=Path, help="Path to the vulnerability patterns JSON file"
+    )
+    args = parser.parse_args()
 
-formatted_vulnerabilities = []
-for vulnerability in vulnerabilities:
-    fields = [
-        f"    {json.dumps(key)}: {json.dumps(value)}"
-        for key, value in vulnerability.items()
-    ]
-    formatted_vulnerabilities.append("  {\n" + ",\n".join(fields) + "\n  }")
+    program = args.slice.read_text(encoding="utf-8")
+    pattern_data = json.loads(args.patterns.read_text(encoding="utf-8"))
+    patterns = [Pattern(**item) for item in pattern_data]
+    ast = esprima.parseScript(program, loc=True).toDict()
+    results = analyse(ast, patterns)
 
-if formatted_vulnerabilities:
-    output = "[\n" + ",\n".join(formatted_vulnerabilities) + "\n]\n"
-else:
-    output = "[]\n"
+    output_path = Path("output") / f"{args.slice.stem}.output.json"
+    output_path.parent.mkdir(exist_ok=True)
+    output_path.write_text(format_results(results), encoding="utf-8")
 
-output_dir = Path("output")
-output_dir.mkdir(exist_ok=True)
-output_path = output_dir / f"{Path(args.slice).stem}.output.json"
-output_path.write_text(output, encoding="utf-8")
+
+if __name__ == "__main__":
+    main()

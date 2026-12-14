@@ -1,0 +1,85 @@
+[
+    {
+        "vulnerability": "A_1",
+        "source": [
+            "b",
+            1
+        ],
+        "sink": [
+            "z",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                [
+                    [
+                        "s",
+                        4
+                    ]
+                ]
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_2",
+        "source": [
+            "c",
+            10
+        ],
+        "sink": [
+            "z",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_1",
+        "source": [
+            "s",
+            4
+        ],
+        "sink": [
+            "q",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                [
+                    [
+                        "z",
+                        10
+                    ]
+                ]
+            ]
+        ]
+    },
+    {
+        "vulnerability": "B_2",
+        "source": [
+            "c",
+            10
+        ],
+        "sink": [
+            "q",
+            10
+        ],
+        "flows": [
+            [
+                "explicit",
+                [
+                    [
+                        "z",
+                        10
+                    ]
+                ]
+            ]
+        ]
+    }
+]

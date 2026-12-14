@@ -1,0 +1,36 @@
+[
+    {
+        "vulnerability": "A_1",
+        "source": [
+            "document.URL",
+            1
+        ],
+        "sink": [
+            "document.write",
+            3
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_2",
+        "source": [
+            "document.URL",
+            1
+        ],
+        "sink": [
+            "el.innerHTML",
+            5
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    }
+]

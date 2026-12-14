@@ -1,128 +1,202 @@
+from flow import Flow
+import debug
+
+
 def analyse(ast, patterns):
-    variables: dict[str, set[tuple[str, int]]] = {}
-    vulnerabilities = []
-
-    print("=== Analysis ===")
-    for statement in ast["body"]:
-        analyse_statement(statement, patterns, variables, vulnerabilities)
-
-    print(f"=== Flows: {len(vulnerabilities)} ===")
-    return vulnerabilities
+    return Analyser(patterns).analyse(ast)
 
 
-def analyse_statement(statement, patterns, variables, vulnerabilities):
-    match statement["type"]:
-        case "ExpressionStatement":
-            expression = statement["expression"]
-            analyse_expression(expression, patterns, variables, vulnerabilities)
+class Analyser:
+    def __init__(self, patterns):
+        self.patterns = patterns
+        self.variables: dict[str, set[Flow]] = {}
+        self.vulnerabilities = []
+        self.results_by_key = {}
 
+    def analyse(self, ast):
+        debug.trace("start")
+        for statement in ast["body"]:
+            self.analyse_statement(statement)
+        debug.trace("end", count=len(self.vulnerabilities))
+        return self.vulnerabilities
 
-def analyse_expression(expression, patterns, variables, vulnerabilities, depth=0) -> set[tuple[str, int]]:
-    indent = "  " * depth
-    line = expression["loc"]["start"]["line"]
-    print(f"{indent}→ {expression['type']} (line {line})")
-    taint: set[tuple[str, int]]
+    def analyse_statement(self, statement):
+        match statement["type"]:
+            case "ExpressionStatement":
+                expression = statement["expression"]
+                self.analyse_expression(expression)
 
-    match expression["type"]:
-        case "AssignmentExpression":
-            taint = analyse_assignment(
-                expression, patterns, variables, vulnerabilities, depth
+    def analyse_expression(self, expression, depth=0) -> set[Flow]:
+        line = expression["loc"]["start"]["line"]
+        debug.trace("enter", depth, node_type=expression["type"], line=line)
+        taint: set[Flow]
+
+        match expression["type"]:
+            case "AssignmentExpression":
+                taint = self.analyse_assignment(expression, depth)
+
+            case "CallExpression":
+                taint = self.analyse_call(expression, depth)
+
+            case "Identifier":
+                variable = expression["name"]
+                taint = self.read_taint(variable, line)
+
+                debug.trace("read", depth, name=variable, taint=taint)
+
+            case "UnaryExpression":
+                taint = self.analyse_expression(expression["argument"], depth + 1)
+
+            case "BinaryExpression":
+                left_taint = self.analyse_expression(expression["left"], depth + 1)
+
+                right_taint = self.analyse_expression(expression["right"], depth + 1)
+
+                taint = left_taint | right_taint
+
+            case "Literal":
+                taint = set()
+                debug.trace("constant", depth, value=expression["value"])
+
+            case "MemberExpression":
+                full_name = get_full_name(expression)
+                taint = self.read_taint(full_name, line)
+
+                debug.trace("field", depth, name=full_name, taint=taint)
+
+            case _:
+                taint = set()
+                debug.trace("unsupported", depth)
+
+        debug.trace("return", depth, taint=taint)
+        return taint
+
+    def read_taint(self, full_name, line) -> set[Flow]:
+        taint = self.variables.get(full_name, set()).copy()
+
+        for pattern in self.patterns:
+            source_names = pattern.matching_names(pattern.sources, full_name)
+            if not source_names and full_name not in self.variables:
+                source_names = [full_name]
+
+            for source_name in source_names:
+                taint.add(
+                    Flow(
+                        pattern=pattern.vulnerability,
+                        source=source_name,
+                        source_line=line,
+                    )
+                )
+
+        return taint
+
+    def analyse_assignment(self, expression, depth=0) -> set[Flow]:
+        variable = get_full_name(expression["left"])
+
+        taint: set[Flow] = self.analyse_expression(expression["right"], depth + 1)
+
+        line = expression["loc"]["start"]["line"]
+        for pattern in self.patterns:
+            for sink_name, _ in pattern.matching_sinks(variable):
+                self.report_flows(pattern, sink_name, line, taint, depth)
+
+        self.variables[variable] = taint.copy()
+        debug.trace("store", depth, name=variable, taint=taint)
+        return taint
+
+    def analyse_call(self, expression, depth=0) -> set[Flow]:
+        callee = expression["callee"]
+        function_name = get_full_name(callee)
+        line = expression["loc"]["start"]["line"]
+        debug.trace("call", depth, name=function_name)
+
+        argument_taints = [
+            self.analyse_expression(argument, depth + 1)
+            for argument in expression["arguments"]
+        ]
+
+        for pattern in self.patterns:
+            for sink_name, positions in pattern.matching_sinks(function_name):
+                for index, argument_taint in enumerate(argument_taints):
+                    if positions is not None and index not in positions:
+                        continue
+                    self.report_flows(pattern, sink_name, line, argument_taint, depth)
+
+        taint: set[Flow] = set()
+
+        for argument_taint in argument_taints:
+            taint.update(argument_taint)
+
+        for pattern in self.patterns:
+            sanitizer_names = pattern.matching_names(pattern.sanitizers, function_name)
+
+            for sanitizer_name in sanitizer_names:
+                sanitized_taint = set()
+
+                for flow in taint:
+                    if flow.pattern == pattern.vulnerability:
+                        flow = flow.with_sanitizer(sanitizer_name, line)
+
+                    sanitized_taint.add(flow)
+
+                taint = sanitized_taint
+
+        for pattern in self.patterns:
+            for source_name in pattern.matching_names(pattern.sources, function_name):
+                taint.add(
+                    Flow(
+                        pattern=pattern.vulnerability,
+                        source=source_name,
+                        source_line=line,
+                    )
+                )
+                debug.trace(
+                    "source", depth, name=source_name, pattern=pattern.vulnerability
+                )
+
+        return taint
+
+    def report_flows(self, pattern, sink_name, line, taint, depth=0):
+        for flow in taint:
+            if flow.pattern != pattern.vulnerability:
+                continue
+
+            key = (
+                pattern.vulnerability,
+                flow.source,
+                flow.source_line,
+                sink_name,
+                line,
             )
 
-        case "CallExpression":
-            taint = analyse_call(
-                expression, patterns, variables, vulnerabilities, depth
+            debug.trace(
+                "flow",
+                depth,
+                source=flow.source,
+                source_line=flow.source_line,
+                sink=sink_name,
+                line=line,
             )
+            if key not in self.results_by_key:
+                result = {
+                    "vulnerability": f"{pattern.vulnerability}_{len(self.vulnerabilities) + 1}",
+                    "source": [flow.source, flow.source_line],
+                    "sink": [sink_name, line],
+                    "flows": [],
+                }
+                self.results_by_key[key] = result
+                self.vulnerabilities.append(result)
 
-        case "Identifier":
-            variable = expression["name"]
-
-            if variable in variables:
-                taint = variables[variable].copy()
-            else:
-                taint = {(variable, line)}
-            print(f"{indent}  read {variable}: {taint}")
-
-        case "UnaryExpression":
-            taint = analyse_expression(
-                expression["argument"], patterns, variables, vulnerabilities, depth + 1
-            )
-
-        case "BinaryExpression":
-            left_taint = analyse_expression(
-                expression["left"], patterns, variables, vulnerabilities, depth + 1
-            )
-
-            right_taint = analyse_expression(
-                expression["right"], patterns, variables, vulnerabilities, depth + 1
-            )
-
-            taint = left_taint | right_taint
-
-        case "Literal":
-            taint = set()
-            print(f"{indent}  constant {expression['value']!r}")
-
-        case "MemberExpression":
-            full_name = get_full_name(expression)
-            taint = set()
-
-            for pattern in patterns:
-                if full_name in pattern["sources"]:
-                    taint.add((full_name, line))
-            print(f"{indent}  field {full_name}: {taint}")
-
-        case _:
-            taint = set()
-            print(f"{indent}  unsupported: using empty taint")
-
-    print(f"{indent}← taint: {taint}")
-    return taint
-
-
-def analyse_assignment(expression, patterns, variables, vulnerabilities, depth=0) -> set[tuple[str, int]]:
-    variable = expression["left"]["name"]
-
-    taint: set[tuple[str, int]] = analyse_expression(
-        expression["right"], patterns, variables, vulnerabilities, depth + 1
-    )
-
-    variables[variable] = taint.copy()
-    print(f"{'  ' * depth}  store {variable}: {taint}")
-    return taint
-
-
-def analyse_call(expression, patterns, variables, vulnerabilities, depth=0) -> set[tuple[str, int]]:
-    callee = expression["callee"]
-    function_name = get_full_name(callee)
-    indent = "  " * depth
-    print(f"{indent}  call {function_name}()")
-
-    for pattern in patterns:
-        if function_name in pattern["sinks"]:
-            for argument in expression["arguments"]:
-                match argument["type"]:
-                    case "Identifier":
-                        variable = argument["name"]
-                        taint = variables.get(variable, set())
-
-                        for source_name, source_line in taint:
-                            print(f"{indent}    flow: {source_name}:{source_line} → {function_name}:{expression['loc']['start']['line']}")
-                            vulnerabilities.append({
-                                "vulnerability": f'{pattern["vulnerability"]}_{len(vulnerabilities) + 1}',
-                                "source": [source_name, source_line],
-                                "sink": [function_name, expression["loc"]["start"]["line"]],
-                                "flows": [["explicit", []]]
-                            })
-    taint: set[tuple[str, int]] = set()
-
-    for pattern in patterns:
-        if function_name in pattern["sources"]:
-            line = expression["loc"]["start"]["line"]
-            taint.add((function_name, line))
-            print(f"{indent}  source: {function_name} ({pattern['vulnerability']})")
-
-    return taint
+            result = self.results_by_key[key]
+            path = [
+                "explicit",
+                [
+                    [name, sanitizer_line]
+                    for name, sanitizer_line in sorted(flow.sanitizers)
+                ],
+            ]
+            if path not in result["flows"]:
+                result["flows"].append(path)
 
 
 def get_full_name(node):

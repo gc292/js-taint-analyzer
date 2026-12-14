@@ -1,0 +1,36 @@
+[
+    {
+        "vulnerability": "A_1",
+        "source": [
+            "s",
+            1
+        ],
+        "sink": [
+            "el.setAttribute",
+            3
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    },
+    {
+        "vulnerability": "A_2",
+        "source": [
+            "s",
+            1
+        ],
+        "sink": [
+            "exec",
+            4
+        ],
+        "flows": [
+            [
+                "explicit",
+                []
+            ]
+        ]
+    }
+]

@@ -1,0 +1,22 @@
+[
+    {
+        "vulnerability": "A",
+        "sources": [
+            "b"
+        ],
+        "sanitizers": [
+            "sanitize"
+        ],
+        "sinks": [
+            "innerHTML",
+            {
+                "name": "setAttribute",
+                "args": [
+                    1
+                ]
+            },
+            "document.write"
+        ],
+        "implicit": "no"
+    }
+]
