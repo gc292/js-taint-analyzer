@@ -10,6 +10,8 @@ class Analyser:
     def __init__(self, patterns):
         self.patterns = patterns
         self.variables: dict[str, set[Flow]] = {}
+        self.maybe_unassigned: set[str] = set()
+        self.pc: set[Flow] = set()
         self.vulnerabilities = []
         self.results_by_key = {}
 
@@ -20,11 +22,108 @@ class Analyser:
         debug.trace("end", count=len(self.vulnerabilities))
         return self.vulnerabilities
 
+    def copy_variables(self) -> dict[str, set[Flow]]:
+        return {
+            variable: taint.copy()
+            for variable, taint in self.variables.items()
+        }
+
+    def merge_variables(self, left, right) -> dict[str, set[Flow]]:
+        merged = {}
+
+        for variable in left.keys() | right.keys():
+            left_taint = left.get(variable, set())
+            right_taint = right.get(variable, set())
+
+            merged[variable] = left_taint | right_taint
+
+        return merged
+
+    def merge_unassigned(self, left, right, left_unassigned, right_unassigned) -> set[str]:
+        return (
+            left_unassigned
+            | right_unassigned
+            | (left.keys() ^ right.keys())
+        )
+
+
     def analyse_statement(self, statement):
         match statement["type"]:
             case "ExpressionStatement":
                 expression = statement["expression"]
                 self.analyse_expression(expression)
+            case "BlockStatement":
+                for child in statement["body"]:
+                    self.analyse_statement(child)
+            case "IfStatement":
+                self.analyse_if(statement)
+            case "WhileStatement":
+                self.analyse_while(statement)
+
+    def analyse_if(self, statement):
+        condition_taint = self.analyse_expression(statement["test"])
+
+        previous_pc = self.pc.copy()
+        self.pc = self.pc | condition_taint
+
+        initial_variables = self.copy_variables()
+        initial_unassigned = self.maybe_unassigned.copy()
+        self.analyse_statement(statement["consequent"])
+
+        then_variables = self.copy_variables()
+        then_unassigned = self.maybe_unassigned.copy()
+
+        self.variables = initial_variables
+        self.maybe_unassigned = initial_unassigned
+
+        if statement.get("alternate"):
+            self.analyse_statement(statement["alternate"])
+
+        else_variables = self.variables
+        else_unassigned = self.maybe_unassigned
+
+        self.variables = self.merge_variables(
+            then_variables, else_variables
+        )
+
+        self.maybe_unassigned = self.merge_unassigned(
+            then_variables, else_variables,
+            then_unassigned, else_unassigned
+        )
+        self.pc = previous_pc
+
+    def analyse_while(self, statement):
+        previous_pc = self.pc.copy()
+        initial_variables = self.copy_variables()
+        initial_unassigned = self.maybe_unassigned.copy()
+
+        while True:
+            previous_variables = self.copy_variables()
+            previous_unassigned = self.maybe_unassigned.copy()
+
+            condition_taint = self.analyse_expression(statement["test"])
+
+            self.pc = previous_pc | condition_taint
+            self.analyse_statement(statement["body"])
+            self.pc = previous_pc
+
+            body_variables = self.variables
+            body_unassigned = self.maybe_unassigned
+
+            self.variables = self.merge_variables(
+                initial_variables, body_variables
+            )
+
+            self.maybe_unassigned = self.merge_unassigned(
+                initial_variables, body_variables,
+                initial_unassigned, body_unassigned
+            )
+            if (
+                self.variables == previous_variables
+                and self.maybe_unassigned == previous_unassigned
+            ):
+                break
+        self.analyse_expression(statement["test"])
 
     def analyse_expression(self, expression, depth=0) -> set[Flow]:
         line = expression["loc"]["start"]["line"]
@@ -76,7 +175,7 @@ class Analyser:
 
         for pattern in self.patterns:
             source_names = pattern.matching_names(pattern.sources, full_name)
-            if not source_names and full_name not in self.variables:
+            if not source_names and (full_name not in self.variables or full_name in self.maybe_unassigned):
                 source_names = [full_name]
 
             for source_name in source_names:
@@ -101,6 +200,7 @@ class Analyser:
                 self.report_flows(pattern, sink_name, line, taint, depth)
 
         self.variables[variable] = taint.copy()
+        self.maybe_unassigned.discard(variable)
         debug.trace("store", depth, name=variable, taint=taint)
         return taint
 
@@ -155,6 +255,18 @@ class Analyser:
                 )
 
         return taint
+
+    def get_implicit_flows(self, pattern, full_name: str) -> set[Flow]:
+        if not pattern.allows_implicit():
+            return set()
+
+        if not pattern.matching_sinks(full_name):
+            return set()
+
+        return {
+            flow for flow in self.pc
+            if flow.pattern == pattern.vulnerability
+        }
 
     def report_flows(self, pattern, sink_name, line, taint, depth=0):
         for flow in taint:

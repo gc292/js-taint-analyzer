@@ -41,3 +41,6 @@ class Pattern:
                 matched_sinks.append((name, positions))
 
         return matched_sinks
+
+    def allows_implicit(self) -> bool:
+        return self.implicit == "yes"
