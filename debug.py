@@ -13,10 +13,9 @@ COLORS = {
 
 
 def debug_print(message: str, color: str = "cyan") -> None:
-    if sys.stdout.isatty() and "NO_COLOR" not in os.environ:
-        print(f"{COLORS[color]}{message}\033[0m")
-    else:
-        print(message)
+    if sys.stderr.isatty() and "NO_COLOR" not in os.environ:
+        message = f"{COLORS[color]}{message}\033[0m"
+    print(message, file=sys.stderr)
 
 
 EVENTS = {
@@ -36,5 +35,7 @@ EVENTS = {
 
 
 def trace(event: str, depth: int = 0, **values) -> None:
+    if not os.environ.get("SSOF_DEBUG"):
+        return
     color, template = EVENTS[event]
     debug_print("  " * depth + template.format(**values), color)

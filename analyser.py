@@ -9,6 +9,9 @@ def analyse(ast, patterns):
 class Analyser:
     def __init__(self, patterns):
         self.patterns = patterns
+        self.implicit_patterns = {
+            pattern.vulnerability for pattern in patterns if pattern.allows_implicit()
+        }
         self.variables: dict[str, set[Flow]] = {}
         self.maybe_unassigned: set[str] = set()
         self.pc: set[Flow] = set()
@@ -45,6 +48,22 @@ class Analyser:
             | right_unassigned
             | (left.keys() ^ right.keys())
         )
+
+    def with_control_flow(self, taint: set[Flow]) -> set[Flow]:
+        result = taint.copy()
+        for control in self.pc:
+            if control.pattern not in self.implicit_patterns:
+                continue
+            result.add(control.as_implicit())
+            for value in taint:
+                if (value.pattern, value.source, value.source_line) == (
+                    control.pattern, control.source, control.source_line
+                ):
+                    result.add(
+                        Flow(value.pattern, value.source, value.source_line,
+                             value.sanitizers | control.sanitizers, True)
+                    )
+        return result
 
 
     def analyse_statement(self, statement):
@@ -192,7 +211,9 @@ class Analyser:
     def analyse_assignment(self, expression, depth=0) -> set[Flow]:
         variable = get_full_name(expression["left"])
 
-        taint: set[Flow] = self.analyse_expression(expression["right"], depth + 1)
+        taint: set[Flow] = self.with_control_flow(
+            self.analyse_expression(expression["right"], depth + 1)
+        )
 
         line = expression["loc"]["start"]["line"]
         for pattern in self.patterns:
@@ -217,15 +238,20 @@ class Analyser:
 
         for pattern in self.patterns:
             for sink_name, positions in pattern.matching_sinks(function_name):
+                sink_taint = set()
                 for index, argument_taint in enumerate(argument_taints):
                     if positions is not None and index not in positions:
                         continue
-                    self.report_flows(pattern, sink_name, line, argument_taint, depth)
+                    sink_taint.update(argument_taint)
+                self.report_flows(pattern, sink_name, line,
+                                  self.with_control_flow(sink_taint), depth)
 
         taint: set[Flow] = set()
 
         for argument_taint in argument_taints:
             taint.update(argument_taint)
+
+        taint = self.with_control_flow(taint)
 
         for pattern in self.patterns:
             sanitizer_names = pattern.matching_names(pattern.sanitizers, function_name)
@@ -255,18 +281,6 @@ class Analyser:
                 )
 
         return taint
-
-    def get_implicit_flows(self, pattern, full_name: str) -> set[Flow]:
-        if not pattern.allows_implicit():
-            return set()
-
-        if not pattern.matching_sinks(full_name):
-            return set()
-
-        return {
-            flow for flow in self.pc
-            if flow.pattern == pattern.vulnerability
-        }
 
     def report_flows(self, pattern, sink_name, line, taint, depth=0):
         for flow in taint:
@@ -301,7 +315,7 @@ class Analyser:
 
             result = self.results_by_key[key]
             path = [
-                "explicit",
+                "implicit" if flow.implicit else "explicit",
                 [
                     [name, sanitizer_line]
                     for name, sanitizer_line in sorted(flow.sanitizers)
