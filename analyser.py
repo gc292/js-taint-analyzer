@@ -26,10 +26,7 @@ class Analyser:
         return self.vulnerabilities
 
     def copy_variables(self) -> dict[str, set[Flow]]:
-        return {
-            variable: taint.copy()
-            for variable, taint in self.variables.items()
-        }
+        return {variable: taint.copy() for variable, taint in self.variables.items()}
 
     def merge_variables(self, left, right) -> dict[str, set[Flow]]:
         merged = {}
@@ -42,12 +39,10 @@ class Analyser:
 
         return merged
 
-    def merge_unassigned(self, left, right, left_unassigned, right_unassigned) -> set[str]:
-        return (
-            left_unassigned
-            | right_unassigned
-            | (left.keys() ^ right.keys())
-        )
+    def merge_unassigned(
+        self, left, right, left_unassigned, right_unassigned
+    ) -> set[str]:
+        return left_unassigned | right_unassigned | (left.keys() ^ right.keys())
 
     def with_control_flow(self, taint: set[Flow]) -> set[Flow]:
         result = taint.copy()
@@ -57,14 +52,20 @@ class Analyser:
             result.add(control.as_implicit())
             for value in taint:
                 if (value.pattern, value.source, value.source_line) == (
-                    control.pattern, control.source, control.source_line
+                    control.pattern,
+                    control.source,
+                    control.source_line,
                 ):
                     result.add(
-                        Flow(value.pattern, value.source, value.source_line,
-                             value.sanitizers | control.sanitizers, True)
+                        Flow(
+                            value.pattern,
+                            value.source,
+                            value.source_line,
+                            value.sanitizers | control.sanitizers,
+                            True,
+                        )
                     )
         return result
-
 
     def analyse_statement(self, statement):
         match statement["type"]:
@@ -101,13 +102,10 @@ class Analyser:
         else_variables = self.variables
         else_unassigned = self.maybe_unassigned
 
-        self.variables = self.merge_variables(
-            then_variables, else_variables
-        )
+        self.variables = self.merge_variables(then_variables, else_variables)
 
         self.maybe_unassigned = self.merge_unassigned(
-            then_variables, else_variables,
-            then_unassigned, else_unassigned
+            then_variables, else_variables, then_unassigned, else_unassigned
         )
         self.pc = previous_pc
 
@@ -129,13 +127,10 @@ class Analyser:
             body_variables = self.variables
             body_unassigned = self.maybe_unassigned
 
-            self.variables = self.merge_variables(
-                initial_variables, body_variables
-            )
+            self.variables = self.merge_variables(initial_variables, body_variables)
 
             self.maybe_unassigned = self.merge_unassigned(
-                initial_variables, body_variables,
-                initial_unassigned, body_unassigned
+                initial_variables, body_variables, initial_unassigned, body_unassigned
             )
             if (
                 self.variables == previous_variables
@@ -163,7 +158,15 @@ class Analyser:
                 debug.trace("read", depth, name=variable, taint=taint)
 
             case "UnaryExpression":
-                taint = self.analyse_expression(expression["argument"], depth + 1)
+                argument = expression["argument"]
+                taint = self.analyse_expression(argument, depth + 1)
+                if (
+                    expression["operator"] == "delete"
+                    and argument["type"] == "MemberExpression"
+                ):
+                    field = get_full_name(argument)
+                    self.variables.pop(field, None)
+                    self.maybe_unassigned.discard(field)
 
             case "BinaryExpression":
                 left_taint = self.analyse_expression(expression["left"], depth + 1)
@@ -194,7 +197,9 @@ class Analyser:
 
         for pattern in self.patterns:
             source_names = pattern.matching_names(pattern.sources, full_name)
-            if not source_names and (full_name not in self.variables or full_name in self.maybe_unassigned):
+            if not source_names and (
+                full_name not in self.variables or full_name in self.maybe_unassigned
+            ):
                 source_names = [full_name]
 
             for source_name in source_names:
@@ -211,9 +216,14 @@ class Analyser:
     def analyse_assignment(self, expression, depth=0) -> set[Flow]:
         variable = get_full_name(expression["left"])
 
-        taint: set[Flow] = self.with_control_flow(
-            self.analyse_expression(expression["right"], depth + 1)
-        )
+        left_taint = set()
+        if expression["operator"] != "=":
+            left_taint = self.read_taint(
+                variable, expression["left"]["loc"]["start"]["line"]
+            )
+
+        right_taint = self.analyse_expression(expression["right"], depth + 1)
+        taint = self.with_control_flow(left_taint | right_taint)
 
         line = expression["loc"]["start"]["line"]
         for pattern in self.patterns:
@@ -243,8 +253,9 @@ class Analyser:
                     if positions is not None and index not in positions:
                         continue
                     sink_taint.update(argument_taint)
-                self.report_flows(pattern, sink_name, line,
-                                  self.with_control_flow(sink_taint), depth)
+                self.report_flows(
+                    pattern, sink_name, line, self.with_control_flow(sink_taint), depth
+                )
 
         taint: set[Flow] = set()
 
