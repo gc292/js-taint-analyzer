@@ -1,10 +1,29 @@
 # JavaScript Taint Analyzer
 
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
+![Esprima 4.0.1](https://img.shields.io/badge/Esprima-4.0.1-176557)
+![JavaScript AST](https://img.shields.io/badge/JavaScript-AST-F0D85C?labelColor=343941)
+
 A static analyzer written in **Python** that tracks how data influences values
 in JavaScript without executing the program. It uses **Esprima** to parse the
 source into an abstract syntax tree and records data flows as JSON.
 
 Developed for the Software Security course at Instituto Superior Técnico.
+
+## Quick start
+
+Use Python 3.10 or newer. From the repository root, create a virtual environment
+and check that Esprima can parse the first assignment in the example below.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -c 'import esprima; print(esprima.parseScript("label = preference;").body[0].expression.type)'
+```
+
+The parser prints `AssignmentExpression`. This checks the parser setup only.
+The [expected outputs](resources/expected) show the analyzer's JSON format.
 
 ## What counts as a data flow?
 
